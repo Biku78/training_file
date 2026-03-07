@@ -16,8 +16,8 @@ class TitleServices implements TittleInterface
         $records    = session('forms', []);
         $lastNumber = count($records);
         $nextNumber = str_pad($lastNumber + 1, 3, '0', STR_PAD_LEFT);
-
-        return 'BIK' . $nextNumber;
+        $bik = env('BIKRAM');
+        return $bik . $nextNumber;
     }
 
     public function store(array $data): void

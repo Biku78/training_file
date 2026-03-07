@@ -6,7 +6,14 @@ use App\Interfaces\TittleInterface;
 use Illuminate\Http\Request;
 use App\Models\Title;
 use App\Models\File;
+use App\Models\TrainingAssessment;
+use App\Models\User;
+use Exception;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 class TitleController extends Controller
 {
@@ -143,12 +150,10 @@ class TitleController extends Controller
     //     return response()->json(['message' => 'Done']);
     //     }
 
-    public function __construct(protected TittleInterface $titleService) {
-
-    }
+    public function __construct(protected TittleInterface $titleService) {}
     public function viewForm()
     {
-        return view('form.create',[
+        return view('form.create', [
             'records' => $this->titleService->getAll()
         ]);
     }
@@ -166,5 +171,128 @@ class TitleController extends Controller
         ]);
 
         return redirect()->route('fromdata');
+    }
+
+    public function register(Request $request)
+    {
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'email' => 'required|string|email|max:255|unique:users',
+            'password' => 'required|string|min:8|confirmed',
+        ]);
+
+        $user = User::create([
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'password' => Hash::make($validated['password']),
+        ]);
+
+        $token = $user->createToken('bik')->plainTextToken;
+
+        return response()->json([
+            'message' => 'User registered successfully',
+            'user' => $user,
+            'access_token' => $token,
+        ], 201);
+    }
+
+    public function login(Request $request)
+    {
+        // return $request;
+        if (!Auth::attempt($request->only('email', 'password'))) {
+            return response()->json([
+                'message' => 'Invalid credentials'
+            ], 401);
+        }
+
+        $user = Auth::user();
+
+        $token = $user->createToken('bik')->plainTextToken;
+
+        return response()->json([
+            'user' => $user,
+            'token' => $token
+        ]);
+    }
+
+    public function logout(Request $request)
+    {
+        $request->user()->currentAccessToken()->delete();
+
+        return response()->json([
+            'message' => 'Logged out successfully'
+        ]);
+    }
+
+    public function taskStore(Request $request)
+    {
+        // return $request;
+
+        $validated = $request->validate([
+            "title" => "required|string",
+            "description" => "required|string",
+            "status" => "nullable"
+        ]);
+
+        $taskData = TrainingAssessment::create([
+            'title'       => $validated["title"],
+            'description' => $validated["description"],
+            'status'      => $validated["xyz"],
+        ]);
+        return response()->json([
+            'success' => true,
+            'message' => 'Task created successfully.',
+            'data'    => $taskData
+        ]);
+    }
+
+    public function taskGet()
+    {
+        try {
+            $data = TrainingAssessment::paginate(1);
+            // return $data;
+            return response()->json([
+                'success' => true,
+                'message' => "Task Fetched successfully.",
+                'data' => $data
+            ]);
+        } catch (Exception $e) {
+            Log::error("failed to fetch", [$e->getMessage()]);
+        }
+    }
+    public function taskDelete($id)
+    {
+        TrainingAssessment::destroy($id);
+        return response()->json([
+            'success' => true,
+            'message' => "Task delete successfully.",
+        ]);
+    }
+
+    public function taskUpdate(Request $request, $id)
+    {
+        try {
+            $validated = $request->validate([
+                "title" => "required|string",
+                "description" => "required|string",
+                "status" => "required"
+            ]);
+
+            $taskId = TrainingAssessment::find($id);
+            $taskUpdateData = $taskId->update([
+                'title'       => $validated["title"],
+                'description' => $validated["description"],
+                'status'      => $validated["status"],
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Task update successfully.',
+                'data'    => $taskUpdateData
+
+            ]);
+        } catch (Exception $e) {
+            Log::error('failed to updated data',[$e->getMessage()]);
+        }
     }
 }
