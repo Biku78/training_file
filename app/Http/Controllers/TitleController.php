@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Events\userRegistered;
 use App\Interfaces\TittleInterface;
+use App\Jobs\processMessage;
 use Illuminate\Http\Request;
 use App\Models\Title;
 use App\Models\File;
@@ -250,7 +252,7 @@ class TitleController extends Controller
     {
         try {
             $data = TrainingAssessment::paginate(1);
-            // return $data;
+            return $data;
             return response()->json([
                 'success' => true,
                 'message' => "Task Fetched successfully.",
@@ -292,7 +294,18 @@ class TitleController extends Controller
 
             ]);
         } catch (Exception $e) {
-            Log::error('failed to updated data',[$e->getMessage()]);
+            Log::error('failed to updated data', [$e->getMessage()]);
         }
+    }
+
+    public function getProcessMessage(){
+        $hii = 'Bikram';
+        // echo $hii;
+        // processMessage::dispatch($hii);
+
+        // dispatch(new processMessage($hii));
+        event(new userRegistered($hii));
+        
+        
     }
 }
